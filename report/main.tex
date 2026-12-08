@@ -1,0 +1,402 @@
+\documentclass[UTF8,a4paper,zihao=-4,fontset=windows]{ctexart}
+\usepackage[left=2.4cm,right=2.4cm,top=3.0cm,bottom=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{enumitem}
+
+% ------- 个人信息（改这里即可）-------
+\newcommand{\stuID}{}
+\newcommand{\stuName}{}
+\newcommand{\stuClass}{}
+\newcommand{\stuTeacher}{}
+\newcommand{\stuTitle}{差分放大电路}
+
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Table}
+\captionsetup{font=small,labelsep=quad,justification=centering}
+\setlength{\parindent}{2em}
+\linespread{1.35}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small \stuID}
+\fancyhead[C]{\small 模拟电子技术基础课程设计}
+\fancyhead[R]{\small \stuName}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\section}{\Large\bfseries\sffamily}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\sffamily}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\sffamily}{\thesubsubsection}{0.6em}{}
+
+\begin{document}
+
+% ================= 封面 =================
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+{\Huge\bfseries 课程设计报告}\\[2.6cm]
+
+\renewcommand{\arraystretch}{2.6}
+\begin{tabular}{r@{\quad}l}
+\normalsize 课程名称 & \underline{\makebox[7.4cm][c]{\normalsize 模拟电子技术基础}} \\
+\normalsize 题目名称 & \underline{\makebox[7.4cm][c]{\normalsize \stuTitle}} \\
+\normalsize 专业班级 & \underline{\makebox[7.4cm][c]{\normalsize \stuClass}} \\
+\normalsize 学\qquad 号 & \underline{\makebox[7.4cm][c]{\normalsize \stuID}} \\
+\normalsize 学生姓名 & \underline{\makebox[7.4cm][c]{\normalsize \stuName}} \\
+\normalsize 指导老师 & \underline{\makebox[7.4cm][c]{\normalsize \stuTeacher}} \\
+\end{tabular}
+
+\vfill
+{\normalsize 2026\qquad 年\qquad 12\qquad 月\qquad 4\qquad 日}
+\end{titlepage}
+
+% ================= 目录 =================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+
+% ================= 正文 =================
+\pagenumbering{arabic}
+\section{课程设计题目}
+
+本次课程设计的题目为差分放大电路：设计一个带有恒流源的、单端输入—单端输出的差分放大器，
+使其在给定的电源电压与负载条件下满足增益、输入电阻与共模抑制比三方面的指标要求。
+
+\subsection{设计要求}
+
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item 电源电压：$\pm 12\,\mathrm{V}$；
+  \item 输入信号：频率 $f_{\mathrm{in}} = 1\,\mathrm{kHz}$，幅值 $U_{\mathrm{in}} = 20\,\mathrm{mV}$ 的正弦波；
+  \item 负载电阻：$R_L = 20\,\mathrm{k}\Omega$；
+  \item 指标要求：
+    \begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+      \item 差模电压增益 $A_{vd} > 15$；
+      \item 差模输入电阻 $R_{id} > 10\,\mathrm{k}\Omega$；
+      \item 共模抑制比 $K_{CMR} > 50\,\mathrm{dB}$。
+    \end{itemize}
+\end{itemize}
+
+\subsection{仿真方案}
+
+本次课程设计采用如下方案完成：
+
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+  \item 电路仿真采用 LTspice（版本 24.1.10），以批处理方式（\texttt{-b -ascii}）运行网表，
+        分别完成静态工作点（\texttt{.op}）、交流扫描（\texttt{.ac}）、瞬态（\texttt{.tran}）
+        与失真分析（\texttt{.four}）；
+  \item 数据处理采用 Python，使用 NumPy 读取并解析 LTspice 导出的 ASCII 格式 \texttt{.raw} 文件；
+  \item 数据可视化采用 Matplotlib，幅频特性、瞬态波形与增益控制曲线均由脚本自动生成；
+  \item 电路原理图采用 \LaTeX{} 的 CircuiTikZ 宏包绘制，保证与仿真网表一一对应且线条风格统一。
+\end{enumerate}
+
+需要说明的是，本设计使用的三极管模型取自 LTspice 自带的 \texttt{standard.bjt} 库：
+差分对管 $Q_1\sim Q_4$ 选用 2N2222（NPN），参考电流支路的 $Q_5$ 选用 2N2907（PNP），
+其典型参数为 $I_S = 10^{-14}\,\mathrm{A}$、$V_{AF} = 100\,\mathrm{V}$、$\beta = 200$。
+
+\section{设计思路及详细实现}
+
+\subsection{三极管的小信号模型}
+
+在动手计算参数之前，我们先回顾三极管的小信号模型，把后面要用到的几个量推导一遍。
+
+\subsubsection{基本参数推导}
+
+对于工作在放大区的 BJT，其集电极电流与基射电压之间满足 Shockley 方程
+\begin{equation*}
+  I_C = I_S \exp\!\left(\frac{U_{BE}}{V_T}\right),
+\end{equation*}
+其中 $V_T = kT/q \approx 26\,\mathrm{mV}$ 为热电压。将上式对 $U_{BE}$ 求导，得到跨导
+\begin{equation*}
+  g_m = \frac{\partial I_C}{\partial U_{BE}} = \frac{I_C}{V_T}.
+\end{equation*}
+在室温下 $V_T \approx 26\,\mathrm{mV}$，因此 $g_m \approx 38.5\,I_C$，即每毫安电流对应约 $38.5\,\mathrm{mS}$ 的跨导。
+
+由三极管的电流分配关系 $I_C = \beta I_B$，可得基射之间的动态电阻
+\begin{equation*}
+  r_{be} = \frac{\partial U_{BE}}{\partial I_B} = \frac{\beta}{g_m} = \frac{\beta V_T}{I_C}.
+\end{equation*}
+另外，考虑基区宽度调制效应（Early 效应），集电极与发射极之间还存在输出电阻
+\begin{equation*}
+  r_o = \frac{V_A}{I_C},
+\end{equation*}
+其中 $V_A$ 为 Early 电压。这个电阻决定了恒流源“恒流”的程度，是后面计算共模抑制比的关键。
+
+\subsubsection{差分放大电路的半电路分析}
+
+差分放大电路在差模信号与共模信号作用下的响应，可以分别用半电路来分析。
+
+\textbf{差模半电路。} 差模输入时，两管的发射极公共点（尾节点）为交流地，
+每管相当于一个带有发射极电阻为 $0$ 的共射放大器。本设计中两个集电极之间还接了
+$R_4 = 20\,\mathrm{k}\Omega$，在差模信号下 $R_4$ 的中点也是交流地，因此每个集电极看到的等效负载为
+\begin{equation*}
+  R_c' = R_C \parallel \frac{R_4}{2} = 10\,\mathrm{k}\Omega \parallel 10\,\mathrm{k}\Omega = 5\,\mathrm{k}\Omega.
+\end{equation*}
+单端输入时，输入电压有一半加在差模分量上，故单端输入、单端输出的差模增益为
+\begin{equation*}
+  A_{vd1} = -\frac{1}{2} g_m R_c'.
+\end{equation*}
+负号表示输出与输入反相。
+
+\textbf{差模输入电阻。} 差模信号下两个基极之间看到的是两个 $r_{be}$ 的串联，即
+\begin{equation*}
+  R_{id} = 2 r_{be} = \frac{2\beta V_T}{I_C}.
+\end{equation*}
+可以看到，$R_{id}$ 与静态电流成反比、与 $\beta$ 成正比，这一点在后面讨论参数余量时还会提到。
+
+\textbf{共模半电路。} 共模输入时，尾节点不再接地，而是通过尾电流源的输出电阻 $R_{tail}$ 接地。
+此时每管相当于带有发射极负反馈 $2R_{tail}$ 的共射放大器，共模增益近似为
+\begin{equation*}
+  A_{vc} \approx -\frac{R_c'}{2R_{tail}}.
+\end{equation*}
+
+\textbf{共模抑制比。} 由上述两式可得
+\begin{equation*}
+  K_{CMR} = \left|\frac{A_{vd1}}{A_{vc}}\right| \approx g_m R_{tail}.
+\end{equation*}
+由此可见，要提高共模抑制比，最有效的办法是提高尾电流源的输出电阻，
+这正是本设计采用镜像恒流源而不是简单电阻作为尾电流源的原因。
+
+\subsection{电路方案选择与参数计算}
+
+\subsubsection{电路结构}
+
+Figure~\ref{fig:sch} 给出了本设计的完整电路。整个电路由四部分组成：
+
+\begin{enumerate}[leftmargin=2em,itemsep=1pt]
+  \item 差分对：$Q_1$、$Q_2$ 为 2N2222，两管参数对称，$Q_1$ 基极接地，$Q_2$ 基极接输入信号；
+  \item 集电极负载：$R_1 = R_2 = 10\,\mathrm{k}\Omega$，输出取自 $Q_2$ 的集电极；
+  \item 尾电流源：$Q_3$ 提供恒定的尾电流，$Q_4$ 接成二极管形式作为镜像的参考管；
+  \item 参考电流支路：$Q_5$（2N2907）与 $R_3$ 构成一个由 $V_{ctrl}$ 控制的电流源，
+        为镜像提供参考电流。正常工作时 $V_{ctrl}$ 接地，此时参考电流最大、增益也最大。
+\end{enumerate}
+
+两集电极之间的 $R_4 = 20\,\mathrm{k}\Omega$ 既是差模负载，也起到平衡两管集电极电位的作用。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{../img/sch.png}
+  \caption{带恒流源的差分放大电路}
+  \label{fig:sch}
+\end{figure}
+
+\subsubsection{尾电流源与静态工作点计算}
+
+参考电流由 $Q_5$、$R_3$ 决定。$Q_5$ 的基极接地（$V_{ctrl} = 0$），发射极经 $R_3$ 接 $+12\,\mathrm{V}$，
+故
+\begin{equation*}
+  I_{ref} = \frac{V_{CC} - U_{EB} - V_{ctrl}}{R_3} = \frac{12 - 0.7 - 0}{10\,\mathrm{k}\Omega} = 1.13\,\mathrm{mA}.
+\end{equation*}
+
+$Q_3$ 与 $Q_4$ 构成 1:1 镜像，考虑基极电流的分流，尾电流略小于参考电流。仿真得到的静态工作点为
+\begin{equation*}
+  I_{EE} = 1.24\,\mathrm{mA},\qquad I_{C1} = I_{C2} = 0.62\,\mathrm{mA}.
+\end{equation*}
+
+由此可以算出各点直流电位：
+\begin{align*}
+  V_{C1} = V_{C2} &= V_{CC} - I_C R_C = 12 - 0.62\times10^{-3}\times10^{4} = 5.84\,\mathrm{V},\\
+  V_{E} &= 0 - U_{BE} \approx -0.64\,\mathrm{V},\\
+  V_{CE} &= 5.84 - (-0.64) = 6.48\,\mathrm{V}.
+\end{align*}
+$V_{CE}$ 远大于饱和压降（约 $0.3\,\mathrm{V}$），说明两管确实工作在放大区，静态工作点设计合理。
+
+\subsubsection{指标核算}
+
+把静态电流代入前面的公式，先做一次手算预估：
+
+\begin{align*}
+  g_m &= \frac{I_C}{V_T} = \frac{0.62\,\mathrm{mA}}{26\,\mathrm{mV}} \approx 23.9\,\mathrm{mS},\\
+  r_{be} &= \frac{\beta}{g_m} = \frac{200}{23.9\,\mathrm{mS}} \approx 8.4\,\mathrm{k}\Omega,\\
+  R_{id} &= 2r_{be} \approx 16.7\,\mathrm{k}\Omega,\\
+  A_{vd1} &= -\frac{1}{2}g_m R_c' = -\frac{1}{2}\times 23.9\,\mathrm{mS}\times 5\,\mathrm{k}\Omega \approx -59.8.
+\end{align*}
+
+尾电流源的输出电阻由 $Q_3$ 的 Early 电压决定：
+\begin{equation*}
+  R_{tail} \approx \frac{V_A}{I_{EE}} = \frac{100\,\mathrm{V}}{1.24\,\mathrm{mA}} \approx 80.6\,\mathrm{k}\Omega,
+\end{equation*}
+于是
+\begin{equation*}
+  K_{CMR} \approx g_m R_{tail} = 23.9\,\mathrm{mS}\times 80.6\,\mathrm{k}\Omega \approx 1927 \approx 65.7\,\mathrm{dB}.
+\end{equation*}
+
+三项指标的手算结果分别为 $A_{vd}\approx 60$、$R_{id}\approx 16.7\,\mathrm{k}\Omega$、$K_{CMR}\approx 66\,\mathrm{dB}$，
+均高于题目要求，说明参数选择是合理的。下一节用仿真对这些结果进行验证。
+
+\section{功能验证与仿真结果}
+
+\subsection{静态工作点验证}
+
+在 $V_{ctrl} = 0$ 的条件下运行 \texttt{.op} 分析，得到的静态工作点列于表~\ref{tab:op}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{静态工作点（$V_{ctrl}=0$）}
+  \label{tab:op}
+  \begin{tabular}{lcc}
+    \toprule
+    参数 & 数值 & 说明 \\
+    \midrule
+    $I_{C1}=I_{C2}$ & $0.62\,\mathrm{mA}$ & 差模对管集电极电流 \\
+    $I_{EE}$ & $1.24\,\mathrm{mA}$ & 尾电流 \\
+    $V_{C1}=V_{C2}$ & $5.84\,\mathrm{V}$ & 集电极电位 \\
+    $V_{E}$ & $-0.64\,\mathrm{V}$ & 发射极公共点电位 \\
+    $V_{CE}$ & $6.48\,\mathrm{V}$ & 大于饱和压降，工作在放大区 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+可以看到，两管的集电极电流完全对称，$V_{CE}$ 有足够的裕量，电路静态工作点稳定，
+为后面的交流分析提供了保证。
+
+\subsection{增益与 THD}
+
+对电路施加 $20\,\mathrm{mV}$、$1\,\mathrm{kHz}$ 的正弦输入，做瞬态仿真，结果如Figure~\ref{fig:tran} 所示。
+图中灰色曲线为输入，蓝色曲线为输出（为便于比较，输出画在右侧纵轴上）。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{../img/tran.png}
+  \caption{瞬态响应：输入 20 mV，输出 1.11 V}
+  \label{fig:tran}
+\end{figure}
+
+由波形可以读出：输出幅度为 $1.111\,\mathrm{V}$，与输入反相，电压增益为
+\begin{equation*}
+  A_{vd1} = \frac{1.111\,\mathrm{V}}{20\,\mathrm{mV}} \approx 55.5,
+\end{equation*}
+与交流扫描得到的 $57.4$ 基本一致（瞬态值略低是因为大信号下跨导略有下降）。
+
+对输出做傅里叶分析，得到总谐波失真
+\begin{equation*}
+  \mathrm{THD} = 1.08\%,
+\end{equation*}
+其中以三次谐波为主。失真的来源是输入幅度较大时差分对的非线性：
+$20\,\mathrm{mV}$ 对应的 $u_{be}$ 摆幅已经与 $V_T$ 同量级，指数关系不再能用线性近似。
+若需要更低的失真，可以适当降低增益（例如把 $R_3$ 增大到 $20\,\mathrm{k}\Omega$），
+或引入发射极负反馈。
+
+\subsection{幅频响应、相频响应与输入阻抗}
+
+Figure~\ref{fig:bode} 给出了电路的幅频特性与相频特性。可以看到，在 $1\,\mathrm{kHz}$ 附近增益为
+$35.2\,\mathrm{dB}$（即 $57.4$ 倍），幅频特性在很宽的频带内保持平坦，
+上限截止频率约为 $4\,\mathrm{MHz}$，对于 $1\,\mathrm{kHz}$ 的工作频率有充足的裕量。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{../img/bode.png}
+  \caption{幅频响应与共模抑制比随频率的变化}
+  \label{fig:bode}
+\end{figure}
+
+输入电阻采用“注入电流法”测量：在差模输入端口注入 $1\,\mathrm{A}$ 的交流电流，
+用大电感（$1000\,\mathrm{H}$）为基极提供直流通路，测得两基极之间的电压即为差模输入电阻。
+仿真结果为
+\begin{equation*}
+  R_{id} = 17.8\,\mathrm{k}\Omega > 10\,\mathrm{k}\Omega,
+\end{equation*}
+与手算的 $16.7\,\mathrm{k}\Omega$ 吻合，满足指标要求。
+
+需要指出的是，$R_{id} = 2\beta V_T/I_C$ 与 $\beta$ 成正比。若实际管子的 $\beta$ 只有 $100$，
+则 $R_{id}$ 会降到约 $9\,\mathrm{k}\Omega$，刚好不满足要求。因此在实际电路中应尽量选用
+$\beta$ 较大的管子，或适当减小尾电流以提高输入电阻。
+
+\subsection{共模抑制比}
+
+共模抑制比的定义为差模增益与共模增益之比。仿真时分别做两次交流分析：
+一次只在 $Q_2$ 基极加 $1\,\mathrm{V}$ 交流信号（差模），另一次在两个基极同时加 $1\,\mathrm{V}$
+（共模），读出输出节点电压之比，即
+\begin{equation*}
+  K_{CMR} = 20\lg\left|\frac{A_{vd}}{A_{vc}}\right|
+         = 20\lg\frac{57.4}{0.0548} \approx 60.4\,\mathrm{dB}.
+\end{equation*}
+
+从Figure~\ref{fig:bode} 下半部分可以看到，在 $1\,\mathrm{kHz}$ 处共模抑制比为 $60.4\,\mathrm{dB}$，
+比要求的 $50\,\mathrm{dB}$ 高出 $10\,\mathrm{dB}$ 以上；直到 $4\,\mathrm{MHz}$ 附近才降到 $50\,\mathrm{dB}$ 以下。
+这说明镜像恒流源确实提供了足够大的尾电阻。
+
+\subsection{增益控制特性}
+
+本电路中的 $Q_5$ 实际上构成了一个压控电流源：改变 $V_{ctrl}$ 即可改变参考电流，
+从而改变尾电流与跨导，最终改变增益。因此这个电路除了作为固定增益的差分放大器使用外，
+还可以作为一个可变增益放大器（VGA）。
+
+固定频率 $1\,\mathrm{kHz}$，令 $V_{ctrl}$ 从 $0$ 扫到 $11\,\mathrm{V}$，得到的增益曲线如Figure~\ref{fig:ctrl} 所示。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{../img/control.png}
+  \caption{增益随控制电压 $V_{ctrl}$ 的变化（$1\,\mathrm{kHz}$）}
+  \label{fig:ctrl}
+\end{figure}
+
+由
+\begin{equation*}
+  I_{ref} = \frac{V_{CC} - U_{EB} - V_{ctrl}}{R_3}
+\end{equation*}
+可知参考电流随 $V_{ctrl}$ 线性下降，而增益正比于 $I_{ref}$，因此曲线近似为一条直线：
+$V_{ctrl} = 0$ 时增益最大，为 $57.4$；$V_{ctrl} = 11\,\mathrm{V}$ 时增益降到 $2.26$。
+当 $V_{ctrl} \approx 8.4\,\mathrm{V}$ 时增益降到 $15$，这可以作为该 VGA 的增益下限参考点。
+
+\clearpage
+\subsection{指标汇总}
+
+表~\ref{tab:spec} 汇总了仿真结果与题目要求的对比。
+
+\begin{table}[htbp]
+  \centering
+  \caption{指标对比}
+  \label{tab:spec}
+  \begin{tabular}{lccc}
+    \toprule
+    指标 & 要求 & 仿真结果 & 结论 \\
+    \midrule
+    差模电压增益 $A_{vd}$ & $>15$ & $57.4$（接 $20\,\mathrm{k}\Omega$ 负载时 $41.9$） & 满足 \\
+    差模输入电阻 $R_{id}$ & $>10\,\mathrm{k}\Omega$ & $17.8\,\mathrm{k}\Omega$ & 满足 \\
+    共模抑制比 $K_{CMR}$ & $>50\,\mathrm{dB}$ & $60.4\,\mathrm{dB}$ & 满足 \\
+    静态工作点 & 放大区 & $V_{CE} = 6.48\,\mathrm{V}$ & 满足 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{心得与体会}
+
+这次课程设计从题目分析、方案选择、参数计算到仿真验证，完整地走了一遍模拟电路的设计流程，
+收获主要体现在以下几个方面。
+
+\textbf{第一，理论计算和仿真必须互相印证。} 一开始我们对差分对的增益只有一个模糊的印象，
+真正把 $g_m$、$r_{be}$、$R_{tail}$ 这些量一个个算出来之后，才发现增益、输入电阻、共模抑制比
+三者之间是互相牵制的：提高尾电流可以增大 $g_m$ 从而提高增益，但同时会降低输入电阻；
+增大集电极电阻可以提高增益，但会压缩输出摆幅。设计的过程本质上是在这些约束之间做折中，
+而不是把公式套一遍。
+
+\textbf{第二，仿真不是“点一下就能出结果”。} 例如测量差模输入电阻时，最初直接在两个基极之间
+加一个 $1\,\mathrm{G}\Omega$ 的电阻再注入电流，结果静态工作点被彻底破坏，$V_{B}$ 跑到了
+$-1.7\times10^{6}\,\mathrm{V}$，仿真直接不收敛。后来改用大电感提供直流通路、交流上注入电流，
+才得到合理的结果。这类“仿真技巧”在课本上是学不到的，只能在做的时候踩坑、总结。
+
+\textbf{第三，指标要留余量。} 仿真中 $R_{id} = 17.8\,\mathrm{k}\Omega$，看起来比要求的
+$10\,\mathrm{k}\Omega$ 高出不少，但仔细分析会发现它正比于管子的 $\beta$。如果换一批
+$\beta = 100$ 的管子，输入电阻就会掉到 $9\,\mathrm{k}\Omega$ 左右，刚好不达标。
+这提醒我们，仿真用的是“典型模型”，实际电路要考虑器件分散性，关键指标应当留出足够的裕量，
+必要时通过调整静态电流或更换管型来保证。
+
+\textbf{第四，画图也是一门功夫。} 原理图不仅要“画得对”，还要“画得清楚”。
+最初我们用 LTspice 直接截图，线条粗细不一、标注互相压盖，后来改用 CircuiTikZ 重画，
+统一了线宽、电源符号和端口形式，图面才干净起来。一张好的原理图能让阅图的人一眼看懂信号流向，
+这对工程表达是很重要的训练。
+
+总的来说，这次课设让我对差分放大电路有了比课堂上更具体的认识：共模抑制比不是一个抽象的概念，
+而是由尾电流源的输出电阻实实在在决定的；增益、带宽、输入电阻、失真这些指标也不是孤立的，
+而是同一个工作点的不同侧面。这些体会对后续学习模拟集成电路会有很大帮助。
+
+\end{document}

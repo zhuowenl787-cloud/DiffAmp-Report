@@ -1,0 +1,71 @@
+\documentclass[border=12pt]{standalone}
+\usepackage{circuitikz}
+\begin{document}
+\begin{circuitikz}[american, scale=1.0, transform shape, line width=0.7pt]
+  \ctikzset{resistors/scale=0.75, bipoles/thickness=1.1}
+
+  % LTspice npn.asy / pnp.asy geometry, y flipped.
+  % Base terminal (0,1); collector/emitter at (1.333,2)/(1.333,0).
+  \tikzset{
+    npnlt/.pic={
+      \draw (0.333,0.333) -- (0.333,1.667);
+      \draw (0,1) -- (0.333,1);
+      \draw (0.333,1.333) -- (1.333,2);
+      \draw (0.333,0.667) -- (1.333,0);
+      \fill (1.333,0) -- (0.917,0.417) -- (0.75,0.25) -- cycle;
+    },
+    pnplt/.pic={
+      \draw (0.333,0.333) -- (0.333,1.667);
+      \draw (0,1) -- (0.333,1);
+      \draw (0.333,0.667) -- (1.333,0);
+      \draw (0.333,1.333) -- (1.333,2);
+      \fill (0.333,1.333) -- (0.917,1.583) -- (0.75,1.75) -- cycle;
+    }
+  }
+
+  % ---- supply rails ----------------------------------------------------
+  \draw (0.8,9.0) -- (9.6,9.0) node[right] {$+12\,\mathrm{V}$};
+  \draw (0.8,0.0) -- (9.6,0.0) node[right] {$-12\,\mathrm{V}$};
+
+  % ---- bias: Q5 current source, mirror diode Q4 -------------------------
+  \draw (2.6,6.6) to[R, l=$R_3\;10\,\mathrm{k}\Omega$] (2.6,9.0);
+  \pic at (1.267,4.6) {pnplt};
+  \draw (1.267,5.6) -- (0.55,5.6) node[ground]{};
+  \node[left] at (1.22,4.15) {$Q_5$};
+
+  \pic[xscale=-1] at (3.933,2.0) {npnlt};
+  \draw (2.6,2.0) -- (2.6,0.0);
+  \draw (2.6,4.6) node[circ]{} -- (2.6,4.0);
+  \draw (2.6,4.6) -- (3.933,4.6) -- (3.933,3.0) node[circ]{};
+  \node[left] at (2.30,1.35) {$Q_4$};
+
+  % ---- tail current source ---------------------------------------------
+  \pic at (6.167,2.0) {npnlt};
+  \draw (7.5,2.0) -- (7.5,0.0);
+  \draw (7.5,4.0) -- (7.5,4.2);
+  \draw (3.933,3.0) -- (6.167,3.0);
+  \node[right] at (7.70,1.65) {$Q_3$};
+
+  % ---- differential pair (Q2 mirrored: base to the right) ---------------
+  \pic at (5.0,4.2) {npnlt};
+  \pic[xscale=-1] at (10.0,4.2) {npnlt};
+  \node[left] at (4.80,5.78) {$Q_1$};
+  \node[right] at (10.22,4.55) {$Q_2$};
+
+  \draw (6.333,4.2) -- (8.667,4.2);
+  \draw (7.5,4.2) node[circ]{};
+
+  \draw (6.333,6.2) to[R, l=$R_1\;10\,\mathrm{k}\Omega$] (6.333,9.0);
+  \draw (8.667,6.2) to[R, l_=$R_2\;10\,\mathrm{k}\Omega$] (8.667,9.0);
+
+  \draw (6.333,6.2) node[circ]{}
+        to[R, l=$R_4\;20\,\mathrm{k}\Omega$] (8.667,6.2) node[circ]{};
+
+  % ---- ports ------------------------------------------------------------
+  \draw (5.0,5.2) -- (4.3,5.2) node[ground]{};
+  \draw (10.0,5.2) -- (10.85,5.2) node[ocirc]{} node[right] {$v_i$};
+  \draw (8.667,6.2) -- (10.85,6.2) node[ocirc]{} node[right] {$v_o$};
+
+  \node[below] at (5.4,-0.45) {\small $Q_1$–$Q_4$: 2N2222, \ $Q_5$: 2N2907};
+\end{circuitikz}
+\end{document}
